@@ -1,20 +1,19 @@
 :root {
-  --bg: #f6f8fc;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --primary-soft: #eff6ff;
-  --green: #15803d;
-  --green-soft: #dcfce7;
-  --amber: #b45309;
-  --amber-soft: #fef3c7;
-  --red: #b91c1c;
-  --red-soft: #fee2e2;
-  --radius: 12px;
-  --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --border: #ded8ce;
+  --text: #1c1f23;
+  --muted: #686d73;
+  --primary: #1b4d3e;
+  --primary-dark: #143a2f;
+  --primary-soft: #eef3f0;
+  --green: #1b4d3e;
+  --green-soft: #e6efe9;
+  --amber: #9a6700;
+  --amber-soft: #f7f0de;
+  --red: #b4532a;
+  --red-soft: #f9ebe4;
+  --radius: 6px;
 }
 
 * {
@@ -27,13 +26,13 @@ body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .app-shell {
-  max-width: 1080px;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 20px 18px 48px;
+  padding: 20px 20px 56px;
 }
 
 .topbar {
@@ -41,13 +40,10 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  margin-bottom: 18px;
+  gap: 14px;
+  padding: 14px 0 16px;
+  border-bottom: 2px solid var(--text);
+  margin-bottom: 20px;
 }
 
 .brand {
@@ -60,19 +56,21 @@ body {
 .brand-badge {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  border-radius: 4px;
+  background: var(--primary);
   color: #fff;
   display: grid;
   place-items: center;
   font-weight: 700;
   font-size: 16px;
+  letter-spacing: 0.02em;
 }
 
 .brand h1 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.1;
+  color: var(--text);
 }
 
 .brand span {
@@ -83,71 +81,69 @@ body {
 .nav-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .tab-btn {
   padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .tab-btn:hover {
-  border-color: var(--primary);
+  background: var(--primary-soft);
   color: var(--primary);
 }
 
 .tab-btn.active {
   background: var(--primary);
-  border-color: var(--primary);
   color: #fff;
 }
 
 .disclaimer {
   font-size: 12px;
   color: var(--muted);
-  background: var(--primary-soft);
-  border: 1px solid #bfdbfe;
-  padding: 8px 12px;
-  border-radius: 8px;
-  margin-bottom: 18px;
+  border-left: 3px solid var(--border);
+  padding: 6px 12px;
+  margin-bottom: 22px;
 }
 
 .hero {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 28px 24px;
-  box-shadow: var(--shadow);
-  margin-bottom: 18px;
+  padding: 14px 0 22px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 22px;
 }
 
 .hero h2 {
-  font-size: 26px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   margin-bottom: 8px;
+  color: var(--text);
 }
 
 .hero p {
   color: var(--muted);
+  font-size: 15px;
   max-width: 680px;
 }
 
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
 }
 
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
+  gap: 16px;
   margin-bottom: 18px;
 }
 
@@ -155,13 +151,14 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px;
-  box-shadow: var(--shadow);
+  padding: 20px;
 }
 
 .card h3 {
   font-size: 16px;
+  font-weight: 700;
   margin-bottom: 10px;
+  color: var(--text);
 }
 
 .muted {
@@ -170,17 +167,18 @@ body {
 }
 
 .kpi-label {
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--muted);
   font-weight: 600;
 }
 
 .kpi-value {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
   margin-top: 4px;
+  color: var(--text);
 }
 
 .user-pill {
@@ -191,11 +189,11 @@ body {
   text-align: left;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: #f8fafc;
+  border-radius: var(--radius);
+  background: var(--bg);
   cursor: pointer;
   margin-bottom: 10px;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .user-pill:hover {
@@ -205,7 +203,7 @@ body {
 
 .btn {
   padding: 9px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid transparent;
   font-size: 14px;
   font-weight: 600;
@@ -234,11 +232,12 @@ body {
 
 .badge {
   display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 3px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .badge-high {
@@ -258,10 +257,10 @@ body {
 
 .action-item {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 14px;
   margin-bottom: 10px;
-  background: #fcfdff;
+  background: var(--bg);
 }
 
 .action-header {
@@ -269,12 +268,11 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .action-item.done {
-  opacity: 0.65;
-  background: #f8fafc;
+  opacity: 0.6;
 }
 
 .action-item.done .action-title {
@@ -284,27 +282,28 @@ body {
 .action-title {
   font-weight: 700;
   font-size: 14px;
+  color: var(--text);
 }
 
 .meter-track {
-  height: 14px;
+  height: 12px;
   width: 100%;
-  background: #e2e8f0;
-  border-radius: 999px;
+  background: #e8e4dc;
+  border-radius: 3px;
   overflow: hidden;
   margin: 10px 0;
 }
 
 .meter-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: 3px;
   transition: width 0.2s ease, background 0.2s ease;
 }
 
 .slider {
   width: 100%;
   accent-color: var(--primary);
-  margin: 8px 0 4px;
+  margin: 10px 0 4px;
 }
 
 .form-row {
@@ -317,16 +316,23 @@ body {
 .form-row label {
   font-size: 13px;
   font-weight: 600;
+  color: var(--text);
 }
 
 .form-row input,
 .form-row select {
   padding: 9px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 14px;
   background: var(--surface);
   color: var(--text);
+}
+
+.form-row input:focus,
+.form-row select:focus {
+  outline: none;
+  border-color: var(--primary);
 }
 
 .form-grid {
@@ -342,8 +348,8 @@ body {
 }
 
 .checkbox-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   margin-top: 2px;
   accent-color: var(--primary);
   cursor: pointer;
@@ -353,7 +359,7 @@ body {
   background: var(--red-soft);
   color: var(--red);
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 13px;
   margin-bottom: 14px;
 }
@@ -362,13 +368,13 @@ body {
   background: var(--green-soft);
   color: var(--green);
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 13px;
   margin-bottom: 14px;
 }
 
 .spacer-top {
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .table-wrap {
