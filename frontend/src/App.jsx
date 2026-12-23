@@ -209,7 +209,7 @@ export default function App() {
           <section className="hero">
             <h2>Know what to fix first, by when, and how much to pay.</h2>
             <p>
-              Most apps show a credit score label and stop there. Duenetra turns your card
+              A score alone doesn&apos;t tell you what to do next. Duenetra turns your card
               limits, balances, EMIs, and due dates into a clear, rule-based action plan.
             </p>
           </section>

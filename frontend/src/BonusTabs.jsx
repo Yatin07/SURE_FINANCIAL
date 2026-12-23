@@ -19,7 +19,7 @@ export function LearnPage() {
     const weights = [
         { label: "Payment History (EMIs & card bills on time)", value: 35, color: "#2563eb" },
         { label: "Credit Utilisation (% of card limit used)", value: 30, color: "#0ea5e9" },
-        { label: "Credit Age (how long accounts stay open)", value: 10, color: "#6366f1" },
+        { label: "Credit Age (how long accounts stay open)", value: 15, color: "#6366f1" },
         { label: "Credit Mix (cards + loans)", value: 10, color: "#14b8a6" },
         { label: "New Applications (hard enquiries)", value: 10, color: "#f59e0b" },
     ];
