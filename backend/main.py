@@ -9,7 +9,7 @@ from database import get_connection, init_db
 from rules import diagnose_user
 from seed import seed_data
 
-app = FastAPI(title="ScoreUp API", version="1.0.0")
+app = FastAPI(title="Duenetra API", version="1.0.0")
 
 # Allow our Vite React frontend to call this API during development
 app.add_middleware(
@@ -92,7 +92,7 @@ def fetch_user_bundle(conn, user_id: int):
 
 @app.get("/")
 def root():
-    return {"message": "ScoreUp API is running", "docs": "/docs"}
+    return {"message": "Duenetra API is running", "docs": "/docs"}
 
 
 @app.get("/users")

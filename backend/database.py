@@ -1,8 +1,8 @@
 import sqlite3
 from pathlib import Path
 
-# Database file sits right inside backend/scoreup.db
-DB_PATH = Path(__file__).parent / "scoreup.db"
+# Database file sits right inside backend/duenetra.db
+DB_PATH = Path(__file__).parent / "duenetra.db"
 
 
 def get_connection():
