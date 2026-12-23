@@ -97,7 +97,7 @@ def diagnose_user(
             days_left = (due - today).days
             if 0 <= days_left <= 7:
                 amount_text = (
-                    f"₹{balance:,.0f}"
+                    f"the full statement amount ({f'₹{balance:,.0f}'})"
                     if acc["type"] == "credit_card"
                     else f"your EMI of ₹{float(acc['emi'] or 0):,.0f}"
                 )

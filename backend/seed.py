@@ -30,7 +30,7 @@ def seed_data():
             (user_id, type, credit_limit, balance, emi, due_date, statement_date, overdue_amount)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (riya_id, "credit_card", 100000, 72000, 0, iso_plus(5), iso_plus(2), 0),
+        (riya_id, "credit_card", 100000, 72000, 0, iso_plus(5), iso_plus(12), 0),
     )
 
     # 2. Arjun — missed payment + old unresolved dummy dispute (> 30 days)

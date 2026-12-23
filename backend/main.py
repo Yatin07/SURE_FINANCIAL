@@ -1,9 +1,10 @@
+import re
 from datetime import date
 from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from database import get_connection, init_db
 from rules import diagnose_user
@@ -31,28 +32,36 @@ def on_startup():
 
 class UserCreate(BaseModel):
     name: str
-    salary_day: int = 1
-    enquiries_6m: int = 0
+    salary_day: int = Field(default=1, ge=1, le=31)
+    enquiries_6m: int = Field(default=0, ge=0)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Name cannot be empty")
+        return cleaned
 
 
 class AccountCreate(BaseModel):
     user_id: int
     type: Literal["credit_card", "loan"]
-    credit_limit: float = 0
-    balance: float = 0
-    emi: float = 0
+    credit_limit: float = Field(default=0, ge=0)
+    balance: float = Field(default=0, ge=0)
+    emi: float = Field(default=0, ge=0)
     due_date: Optional[str] = None
     statement_date: Optional[str] = None
-    overdue_amount: float = 0
+    overdue_amount: float = Field(default=0, ge=0)
 
 
 class AccountUpdate(BaseModel):
-    credit_limit: Optional[float] = None
-    balance: Optional[float] = None
-    emi: Optional[float] = None
+    credit_limit: Optional[float] = Field(default=None, ge=0)
+    balance: Optional[float] = Field(default=None, ge=0)
+    emi: Optional[float] = Field(default=None, ge=0)
     due_date: Optional[str] = None
     statement_date: Optional[str] = None
-    overdue_amount: Optional[float] = None
+    overdue_amount: Optional[float] = Field(default=None, ge=0)
 
 
 class ActionStatusUpdate(BaseModel):
@@ -65,6 +74,14 @@ class DisputeCreate(BaseModel):
     issue: str
     reference_no: Optional[str] = None
     filed_on: Optional[str] = None
+
+    @field_validator("issue")
+    @classmethod
+    def issue_not_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Issue description cannot be empty")
+        return cleaned
 
 
 class DisputeStatusUpdate(BaseModel):
@@ -200,19 +217,40 @@ def get_diagnosis(user_id: int):
     return diagnose_user(user, accounts, disputes)
 
 
+def action_key(title: str) -> str:
+    """Normalize dynamic day counts so items aren't duplicated as days pass."""
+    k = re.sub(r"due in \d+ day\(s\)", "due soon", title)
+    k = re.sub(r"\(open \d+ days\)", "(open >30 days)", k)
+    return k.strip().lower()
+
+
 @app.get("/users/{user_id}/actions")
 def list_actions(user_id: int):
     conn = get_connection()
     user, accounts, disputes = fetch_user_bundle(conn, user_id)
 
-    rows = [
+    diagnosis = diagnose_user(user, accounts, disputes)
+    live_items = diagnosis["actions"]
+    live_by_key = {action_key(item["title"]): item for item in live_items}
+
+    existing_rows = [
         dict(r)
         for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))
     ]
-    # Auto-seed checklist from the rule engine the first time we open this user
-    if len(rows) == 0:
-        diagnosis = diagnose_user(user, accounts, disputes)
-        for item in diagnosis["actions"]:
+    existing_by_key = {action_key(r["title"]): r for r in existing_rows}
+
+    changed = False
+
+    # 1. Remove outdated pending actions (keep all 'done' items!)
+    for row in existing_rows:
+        k = action_key(row["title"])
+        if row["status"] == "pending" and k not in live_by_key:
+            conn.execute("DELETE FROM actions WHERE id = ?", (row["id"],))
+            changed = True
+
+    # 2. Add new recommendations not already present
+    for k, item in live_by_key.items():
+        if k not in existing_by_key:
             conn.execute(
                 """
                 INSERT INTO actions (user_id, title, reason, priority, due_date, status)
@@ -220,12 +258,15 @@ def list_actions(user_id: int):
                 """,
                 (user_id, item["title"], item["reason"], item["priority"], item["due_date"]),
             )
-        conn.commit()
-        rows = [
-            dict(r)
-            for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))
-        ]
+            changed = True
 
+    if changed:
+        conn.commit()
+
+    rows = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))
+    ]
     conn.close()
     return rows
 
