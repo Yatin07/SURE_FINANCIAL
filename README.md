@@ -6,6 +6,7 @@ A full-stack prototype built for the **SURE Financial Full Stack Intern Assignme
 > **Disclaimer:** Uses dummy/seeded data only. Duenetra does not connect to CIBIL or any credit bureau and does not predict exact credit score points.
 
 ## Live Links
+- **Live Web App (Vercel):** https://sure-financial-duenetra.vercel.app
 - **Backend API (Render):** https://sure-financial-163m.onrender.com
 - **API Docs (Swagger UI):** https://sure-financial-163m.onrender.com/docs
 - **API Status (UptimeRobot):** https://stats.uptimerobot.com/BUmiVwut0X
