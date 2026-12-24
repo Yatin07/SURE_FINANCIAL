@@ -12,10 +12,14 @@ from seed import seed_data
 
 app = FastAPI(title="Duenetra API", version="1.0.0")
 
-# Allow our Vite React frontend to call this API during development
+# Allow local Vite dev server and deployed Vercel frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
