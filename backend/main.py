@@ -4,51 +4,39 @@ from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from database import get_connection, init_db
 from rules import diagnose_user
 from seed import seed_data
 
-app = FastAPI(title="Duenetra API", version="1.0.0")
+app = FastAPI(title="Duenetra API")
 
-# Allow local Vite dev server and deployed Vercel frontend
+# Allow local Vite app and Vercel frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_origin_regex=r"https://.*\.vercel\.app",
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
 @app.on_event("startup")
-def on_startup():
+def startup():
     init_db()
     seed_data()
 
 
-# ---------- Request Models (Validation) ----------
+# ---------- Request Validation ----------
 
-class UserCreate(BaseModel):
-    name: str
+class UserIn(BaseModel):
+    name: str = Field(min_length=1)
     salary_day: int = Field(default=1, ge=1, le=31)
     enquiries_6m: int = Field(default=0, ge=0)
 
-    @field_validator("name")
-    @classmethod
-    def name_not_empty(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("Name cannot be empty")
-        return cleaned
 
-
-class AccountCreate(BaseModel):
+class AccountIn(BaseModel):
     user_id: int
     type: Literal["credit_card", "loan"]
     credit_limit: float = Field(default=0, ge=0)
@@ -59,7 +47,7 @@ class AccountCreate(BaseModel):
     overdue_amount: float = Field(default=0, ge=0)
 
 
-class AccountUpdate(BaseModel):
+class AccountEdit(BaseModel):
     credit_limit: Optional[float] = Field(default=None, ge=0)
     balance: Optional[float] = Field(default=None, ge=0)
     emi: Optional[float] = Field(default=None, ge=0)
@@ -68,276 +56,200 @@ class AccountUpdate(BaseModel):
     overdue_amount: Optional[float] = Field(default=None, ge=0)
 
 
-class ActionStatusUpdate(BaseModel):
-    status: Literal["pending", "done"]
+class StatusIn(BaseModel):
+    status: str
 
 
-class DisputeCreate(BaseModel):
+class DisputeIn(BaseModel):
     user_id: int
     account_id: Optional[int] = None
-    issue: str
+    issue: str = Field(min_length=1)
     reference_no: Optional[str] = None
     filed_on: Optional[str] = None
 
-    @field_validator("issue")
-    @classmethod
-    def issue_not_empty(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("Issue description cannot be empty")
-        return cleaned
 
+# ---------- Small Helpers ----------
 
-class DisputeStatusUpdate(BaseModel):
-    status: Literal["open", "resolved"]
-
-
-# ---------- Helper ----------
-
-def fetch_user_bundle(conn, user_id: int):
-    user_row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-    if not user_row:
+def get_user_data(conn, user_id: int):
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not user:
+        conn.close()
         raise HTTPException(status_code=404, detail="User not found")
-    accounts = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM accounts WHERE user_id = ? ORDER BY id", (user_id,))
-    ]
-    disputes = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM disputes WHERE user_id = ? ORDER BY id DESC", (user_id,))
-    ]
-    return dict(user_row), accounts, disputes
+    accounts = [dict(r) for r in conn.execute("SELECT * FROM accounts WHERE user_id = ? ORDER BY id", (user_id,))]
+    disputes = [dict(r) for r in conn.execute("SELECT * FROM disputes WHERE user_id = ? ORDER BY id DESC", (user_id,))]
+    return dict(user), accounts, disputes
+
+
+def action_key(title: str) -> str:
+    title = re.sub(r"due in \d+ day\(s\)", "due soon", title)
+    return re.sub(r"\(open \d+ days\)", "(open >30 days)", title).strip().lower()
+
+
+def clean_text(value: str, label: str) -> str:
+    text = value.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail=f"{label} cannot be empty")
+    return text
 
 
 # ---------- Routes ----------
 
 @app.get("/")
-def root():
+def home():
     return {"message": "Duenetra API is running", "docs": "/docs"}
 
 
 @app.get("/users")
 def list_users():
     conn = get_connection()
-    users = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id")]
+    rows = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id")]
     conn.close()
-    return users
+    return rows
 
 
 @app.post("/users", status_code=201)
-def create_user(payload: UserCreate):
+def create_user(data: UserIn):
+    name = clean_text(data.name, "Name")
     conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute(
+    cur = conn.execute(
         "INSERT INTO users (name, salary_day, enquiries_6m) VALUES (?, ?, ?)",
-        (payload.name.strip(), payload.salary_day, payload.enquiries_6m),
+        (name, data.salary_day, data.enquiries_6m),
     )
-    new_id = cursor.lastrowid
     conn.commit()
-    user = dict(conn.execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone())
     conn.close()
-    return user
+    return row
 
 
 @app.get("/users/{user_id}/accounts")
 def list_accounts(user_id: int):
     conn = get_connection()
-    fetch_user_bundle(conn, user_id)
-    rows = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM accounts WHERE user_id = ? ORDER BY id", (user_id,))
-    ]
+    _, accounts, _ = get_user_data(conn, user_id)
     conn.close()
-    return rows
+    return accounts
 
 
 @app.post("/accounts", status_code=201)
-def create_account(payload: AccountCreate):
+def create_account(data: AccountIn):
     conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO accounts
-            (user_id, type, credit_limit, balance, emi, due_date, statement_date, overdue_amount)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            payload.user_id,
-            payload.type,
-            payload.credit_limit,
-            payload.balance,
-            payload.emi,
-            payload.due_date,
-            payload.statement_date,
-            payload.overdue_amount,
-        ),
+    cur = conn.execute(
+        """INSERT INTO accounts
+           (user_id, type, credit_limit, balance, emi, due_date, statement_date, overdue_amount)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (data.user_id, data.type, data.credit_limit, data.balance, data.emi,
+         data.due_date, data.statement_date, data.overdue_amount),
     )
-    new_id = cursor.lastrowid
     conn.commit()
-    row = dict(conn.execute("SELECT * FROM accounts WHERE id = ?", (new_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM accounts WHERE id = ?", (cur.lastrowid,)).fetchone())
     conn.close()
     return row
 
 
 @app.put("/accounts/{account_id}")
-def update_account(account_id: int, payload: AccountUpdate):
+def edit_account(account_id: int, data: AccountEdit):
     conn = get_connection()
-    existing = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
-    if not existing:
+    old = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    if not old:
         conn.close()
         raise HTTPException(status_code=404, detail="Account not found")
 
-    data = dict(existing)
-    updates = payload.model_dump(exclude_unset=True)
-    data.update(updates)
-
+    updated = {**dict(old), **data.model_dump(exclude_unset=True)}
     conn.execute(
-        """
-        UPDATE accounts
-        SET credit_limit = ?, balance = ?, emi = ?, due_date = ?, statement_date = ?, overdue_amount = ?
-        WHERE id = ?
-        """,
-        (
-            data["credit_limit"],
-            data["balance"],
-            data["emi"],
-            data["due_date"],
-            data["statement_date"],
-            data["overdue_amount"],
-            account_id,
-        ),
+        """UPDATE accounts SET credit_limit=?, balance=?, emi=?, due_date=?,
+           statement_date=?, overdue_amount=? WHERE id=?""",
+        (updated["credit_limit"], updated["balance"], updated["emi"], updated["due_date"],
+         updated["statement_date"], updated["overdue_amount"], account_id),
     )
     conn.commit()
-    updated = dict(conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone())
     conn.close()
-    return updated
+    return row
 
 
 @app.get("/users/{user_id}/diagnosis")
 def get_diagnosis(user_id: int):
     conn = get_connection()
-    user, accounts, disputes = fetch_user_bundle(conn, user_id)
+    user, accounts, disputes = get_user_data(conn, user_id)
     conn.close()
     return diagnose_user(user, accounts, disputes)
-
-
-def action_key(title: str) -> str:
-    """Normalize dynamic day counts so items aren't duplicated as days pass."""
-    k = re.sub(r"due in \d+ day\(s\)", "due soon", title)
-    k = re.sub(r"\(open \d+ days\)", "(open >30 days)", k)
-    return k.strip().lower()
 
 
 @app.get("/users/{user_id}/actions")
 def list_actions(user_id: int):
     conn = get_connection()
-    user, accounts, disputes = fetch_user_bundle(conn, user_id)
+    user, accounts, disputes = get_user_data(conn, user_id)
 
-    diagnosis = diagnose_user(user, accounts, disputes)
-    live_items = diagnosis["actions"]
-    live_by_key = {action_key(item["title"]): item for item in live_items}
+    live = {action_key(a["title"]): a for a in diagnose_user(user, accounts, disputes)["actions"]}
+    saved = [dict(r) for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))]
+    saved_keys = {action_key(r["title"]) for r in saved}
 
-    existing_rows = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))
-    ]
-    existing_by_key = {action_key(r["title"]): r for r in existing_rows}
+    # Remove outdated pending items (keep 'done' items)
+    for r in saved:
+        if r["status"] == "pending" and action_key(r["title"]) not in live:
+            conn.execute("DELETE FROM actions WHERE id = ?", (r["id"],))
 
-    changed = False
-
-    # 1. Remove outdated pending actions (keep all 'done' items!)
-    for row in existing_rows:
-        k = action_key(row["title"])
-        if row["status"] == "pending" and k not in live_by_key:
-            conn.execute("DELETE FROM actions WHERE id = ?", (row["id"],))
-            changed = True
-
-    # 2. Add new recommendations not already present
-    for k, item in live_by_key.items():
-        if k not in existing_by_key:
+    # Add newly triggered rules
+    for k, a in live.items():
+        if k not in saved_keys:
             conn.execute(
-                """
-                INSERT INTO actions (user_id, title, reason, priority, due_date, status)
-                VALUES (?, ?, ?, ?, ?, 'pending')
-                """,
-                (user_id, item["title"], item["reason"], item["priority"], item["due_date"]),
+                "INSERT INTO actions (user_id, title, reason, priority, due_date, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+                (user_id, a["title"], a["reason"], a["priority"], a["due_date"]),
             )
-            changed = True
 
-    if changed:
-        conn.commit()
-
-    rows = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))
-    ]
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM actions WHERE user_id = ? ORDER BY id", (user_id,))]
     conn.close()
     return rows
 
 
 @app.patch("/actions/{action_id}")
-def update_action_status(action_id: int, payload: ActionStatusUpdate):
+def update_action(action_id: int, data: StatusIn):
+    if data.status not in ("pending", "done"):
+        raise HTTPException(status_code=422, detail="status must be 'pending' or 'done'")
     conn = get_connection()
-    existing = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
-    if not existing:
+    if not conn.execute("SELECT id FROM actions WHERE id = ?", (action_id,)).fetchone():
         conn.close()
         raise HTTPException(status_code=404, detail="Action not found")
-
-    conn.execute("UPDATE actions SET status = ? WHERE id = ?", (payload.status, action_id))
+    conn.execute("UPDATE actions SET status = ? WHERE id = ?", (data.status, action_id))
     conn.commit()
-    updated = dict(conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone())
     conn.close()
-    return updated
+    return row
 
 
 @app.get("/users/{user_id}/disputes")
 def list_disputes(user_id: int):
     conn = get_connection()
-    fetch_user_bundle(conn, user_id)
-    rows = [
-        dict(r)
-        for r in conn.execute("SELECT * FROM disputes WHERE user_id = ? ORDER BY id DESC", (user_id,))
-    ]
+    _, _, disputes = get_user_data(conn, user_id)
     conn.close()
-    return rows
+    return disputes
 
 
 @app.post("/disputes", status_code=201)
-def create_dispute(payload: DisputeCreate):
+def create_dispute(data: DisputeIn):
+    issue = clean_text(data.issue, "Issue")
     conn = get_connection()
-    fetch_user_bundle(conn, payload.user_id)
-    filed_on = payload.filed_on or date.today().isoformat()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO disputes (user_id, account_id, issue, reference_no, filed_on, status)
-        VALUES (?, ?, ?, ?, ?, 'open')
-        """,
-        (
-            payload.user_id,
-            payload.account_id,
-            payload.issue.strip(),
-            payload.reference_no,
-            filed_on,
-        ),
+    get_user_data(conn, data.user_id)
+    cur = conn.execute(
+        "INSERT INTO disputes (user_id, account_id, issue, reference_no, filed_on, status) VALUES (?, ?, ?, ?, ?, 'open')",
+        (data.user_id, data.account_id, issue, data.reference_no, data.filed_on or date.today().isoformat()),
     )
-    new_id = cursor.lastrowid
     conn.commit()
-    row = dict(conn.execute("SELECT * FROM disputes WHERE id = ?", (new_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM disputes WHERE id = ?", (cur.lastrowid,)).fetchone())
     conn.close()
     return row
 
 
 @app.patch("/disputes/{dispute_id}")
-def update_dispute_status(dispute_id: int, payload: DisputeStatusUpdate):
+def update_dispute(dispute_id: int, data: StatusIn):
+    if data.status not in ("open", "resolved"):
+        raise HTTPException(status_code=422, detail="status must be 'open' or 'resolved'")
     conn = get_connection()
-    existing = conn.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,)).fetchone()
-    if not existing:
+    if not conn.execute("SELECT id FROM disputes WHERE id = ?", (dispute_id,)).fetchone():
         conn.close()
         raise HTTPException(status_code=404, detail="Dispute not found")
-
-    conn.execute("UPDATE disputes SET status = ? WHERE id = ?", (payload.status, dispute_id))
+    conn.execute("UPDATE disputes SET status = ? WHERE id = ?", (data.status, dispute_id))
     conn.commit()
-    updated = dict(conn.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,)).fetchone())
+    row = dict(conn.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,)).fetchone())
     conn.close()
-    return updated
+    return row
